@@ -60,7 +60,7 @@ DEFAULT CHARACTER SET = utf8;
 CREATE TABLE IF NOT EXISTS `search_engine`.`page_cache` (
   `cache_id` INT(10) UNSIGNED NOT NULL AUTO_INCREMENT,
   `path_id` INT(10) UNSIGNED NOT NULL,
-  `page_data` LONGTEXT NOT NULL,
+  `page_data` LONGBLOB NOT NULL,
   PRIMARY KEY (`cache_id`),
   INDEX `page_cache_ibfk_1` (`path_id` ASC),
   CONSTRAINT `page_cache_ibfk_1`
