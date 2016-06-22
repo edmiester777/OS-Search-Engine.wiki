@@ -34,10 +34,11 @@ CREATE TABLE `page_cache` (
   `page_data` longblob NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8;
 
-CREATE TABLE `page_titles` (
+CREATE TABLE `page_details` (
   `title_id` bigint(20) NOT NULL,
   `path_id` bigint(20) NOT NULL,
-  `title` varchar(150) NOT NULL
+  `title` varchar(150) NOT NULL,
+  `description` varchar(160) NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8;
 
 CREATE TABLE `paths` (
@@ -64,7 +65,7 @@ ALTER TABLE `page_cache`
   ADD PRIMARY KEY (`cache_id`),
   ADD KEY `page_cache_ibfk_1` (`path_id`);
 
-ALTER TABLE `page_titles`
+ALTER TABLE `page_details`
   ADD PRIMARY KEY (`title_id`),
   ADD UNIQUE KEY `title_id_UNIQUE` (`title_id`),
   ADD UNIQUE KEY `path_id_UNIQUE` (`path_id`);
@@ -83,7 +84,7 @@ ALTER TABLE `keywords`
   MODIFY `keyword_id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT;
 ALTER TABLE `page_cache`
   MODIFY `cache_id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT;
-ALTER TABLE `page_titles`
+ALTER TABLE `page_details`
   MODIFY `title_id` bigint(20) NOT NULL AUTO_INCREMENT;
 ALTER TABLE `paths`
   MODIFY `path_id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT;
