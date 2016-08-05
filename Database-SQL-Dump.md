@@ -1,10 +1,10 @@
-```sql
+``sql
 -- phpMyAdmin SQL Dump
 -- version 4.5.1
 -- http://www.phpmyadmin.net
 --
 -- Host: 127.0.0.1
--- Generation Time: Aug 05, 2016 at 05:47 PM
+-- Generation Time: Aug 05, 2016 at 11:43 PM
 -- Server version: 10.1.13-MariaDB
 -- PHP Version: 7.0.8
 
@@ -122,6 +122,18 @@ CREATE TABLE `paths` (
   `last_update_time` datetime DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8;
 
+-- --------------------------------------------------------
+
+--
+-- Table structure for table `vulnerability_testing_history`
+--
+
+CREATE TABLE `vulnerability_testing_history` (
+  `vth_id` bigint(20) UNSIGNED NOT NULL,
+  `domain_id` bigint(20) UNSIGNED NOT NULL,
+  `tested_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=latin1;
+
 --
 -- Indexes for dumped tables
 --
@@ -187,6 +199,13 @@ ALTER TABLE `paths`
   ADD KEY `domain_id` (`domain_id`);
 
 --
+-- Indexes for table `vulnerability_testing_history`
+--
+ALTER TABLE `vulnerability_testing_history`
+  ADD PRIMARY KEY (`vth_id`),
+  ADD KEY `domain_id` (`domain_id`);
+
+--
 -- AUTO_INCREMENT for dumped tables
 --
 
@@ -231,6 +250,11 @@ ALTER TABLE `page_details`
 ALTER TABLE `paths`
   MODIFY `path_id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT;
 --
+-- AUTO_INCREMENT for table `vulnerability_testing_history`
+--
+ALTER TABLE `vulnerability_testing_history`
+  MODIFY `vth_id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT;
+--
 -- Constraints for dumped tables
 --
 
@@ -264,6 +288,12 @@ ALTER TABLE `page_details`
 --
 ALTER TABLE `paths`
   ADD CONSTRAINT `paths_ibfk_1` FOREIGN KEY (`domain_id`) REFERENCES `domains` (`domain_id`);
+
+--
+-- Constraints for table `vulnerability_testing_history`
+--
+ALTER TABLE `vulnerability_testing_history`
+  ADD CONSTRAINT `vulnerability_testing_history_ibfk_1` FOREIGN KEY (`domain_id`) REFERENCES `domains` (`domain_id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
 /*!40101 SET CHARACTER_SET_CLIENT=@OLD_CHARACTER_SET_CLIENT */;
 /*!40101 SET CHARACTER_SET_RESULTS=@OLD_CHARACTER_SET_RESULTS */;
