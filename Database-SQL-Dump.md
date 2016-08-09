@@ -4,7 +4,7 @@
 -- http://www.phpmyadmin.net
 --
 -- Host: 127.0.0.1
--- Generation Time: Aug 05, 2016 at 11:43 PM
+-- Generation Time: Aug 09, 2016 at 05:34 AM
 -- Server version: 10.1.13-MariaDB
 -- PHP Version: 7.0.8
 
@@ -22,6 +22,97 @@ SET time_zone = "+00:00";
 --
 CREATE DATABASE IF NOT EXISTS `search_engine` DEFAULT CHARACTER SET latin1 COLLATE latin1_swedish_ci;
 USE `search_engine`;
+
+DELIMITER $$
+--
+-- Procedures
+--
+CREATE DEFINER=`root`@`localhost` PROCEDURE `ADD_URL` (IN `_IS_HTTPS` TINYINT, IN `_DOMAIN_NAME` VARCHAR(100), IN `_PATH` VARCHAR(250))  BEGIN
+	START TRANSACTION;
+		SET @R_IS_HTTPS := NULL;
+		SET @DOMAIN_ID := NULL;
+        SET @PATH_ID := NULL;
+    
+		SELECT is_https, domain_id
+        INTO @R_IS_HTTPS, @DOMAIN_ID
+        FROM domains
+        WHERE domain_name = _DOMAIN_NAME
+        LIMIT 1;
+        
+        IF(@DOMAIN_ID IS NULL OR @DOMAIN_ID <= 0)
+			THEN BEGIN
+				INSERT INTO domains(
+					is_https,
+					domain_name
+				) VALUES(
+					(SELECT _IS_HTTPS),
+					(SELECT _DOMAIN_NAME)
+				);
+				SET @DOMAIN_ID := LAST_INSERT_ID();
+            END;
+        ELSE
+			BEGIN
+				IF(_IS_HTTPS != @R_IS_HTTPS AND _IS_HTTPS = 1)
+					THEN BEGIN
+						UPDATE domains
+                        SET is_https = 1
+                        WHERE domain_id = @DOMAIN_ID;
+                    END;
+				END IF;
+            END;
+		END IF;
+        
+        SET @PATH_ID := (
+			SELECT path_id
+            FROM paths
+            WHERE domain_id = @DOMAIN_ID
+            AND path = _PATH
+            LIMIT 1
+        );
+        
+        IF(@PATH_ID IS NULL OR @PATH_ID <= 0)
+			THEN BEGIN
+				INSERT INTO paths(
+					domain_id,
+                    path
+				) VALUES(
+					@DOMAIN_ID,
+                    _PATH
+                );
+            END;
+		END IF;
+    COMMIT;
+END$$
+
+CREATE DEFINER=`root`@`localhost` PROCEDURE `GET_URL_TO_CRAWL` (OUT `_IS_HTTPS` TINYINT, OUT `_DOMAIN_NAME` VARCHAR(100), OUT `_PATH_ID` BIGINT, OUT `_PATH` VARCHAR(250))  BEGIN
+	START TRANSACTION;
+    
+	SELECT
+		domains.is_https,
+        domains.domain_name,
+        paths.path_id,
+        paths.path
+        INTO _IS_HTTPS,
+			 _DOMAIN_NAME,
+             _PATH_ID,
+             _PATH
+    FROM paths
+    JOIN domains ON paths.domain_id = domains.domain_id
+    WHERE paths.last_update_time < NOW() - INTERVAL 1 WEEK OR paths.last_update_time IS NULL
+    LIMIT 1;
+        
+    IF(_PATH_ID IS NOT NULL)
+		THEN BEGIN
+			UPDATE paths
+			SET last_update_time = NOW()
+			WHERE path_id = _PATH_ID;
+        END;
+	END IF;
+    
+    COMMIT;
+END$$
+
+DELIMITER ;
 
 -- --------------------------------------------------------
 
@@ -119,7 +210,7 @@ CREATE TABLE `paths` (
   `path_id` bigint(20) UNSIGNED NOT NULL,
   `domain_id` bigint(20) UNSIGNED NOT NULL,
   `path` varchar(250) DEFAULT NULL,
-  `last_update_time` datetime DEFAULT CURRENT_TIMESTAMP
+  `last_update_time` datetime DEFAULT '0000-00-00 00:00:00'
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8;
 
 -- --------------------------------------------------------
@@ -143,6 +234,7 @@ CREATE TABLE `vulnerability_testing_history` (
 --
 ALTER TABLE `domains`
   ADD PRIMARY KEY (`domain_id`),
+  ADD UNIQUE KEY `domain_name_UNIQUE` (`domain_name`),
   ADD KEY `domain_name` (`domain_name`);
 
 --
@@ -287,7 +379,7 @@ ALTER TABLE `page_details`
 -- Constraints for table `paths`
 --
 ALTER TABLE `paths`
-  ADD CONSTRAINT `paths_ibfk_1` FOREIGN KEY (`domain_id`) REFERENCES `domains` (`domain_id`);
+  ADD CONSTRAINT `paths_ibfk_1` FOREIGN KEY (`domain_id`) REFERENCES `domains` (`domain_id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
 --
 -- Constraints for table `vulnerability_testing_history`
