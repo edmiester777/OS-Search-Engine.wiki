@@ -1,22 +1,4 @@
 ```sql
--- phpMyAdmin SQL Dump
--- version 4.5.1
--- http://www.phpmyadmin.net
---
--- Host: 127.0.0.1
--- Generation Time: Aug 09, 2016 at 05:34 AM
--- Server version: 10.1.13-MariaDB
--- PHP Version: 7.0.8
-
-SET SQL_MODE = "NO_AUTO_VALUE_ON_ZERO";
-SET time_zone = "+00:00";
-
-
-/*!40101 SET @OLD_CHARACTER_SET_CLIENT=@@CHARACTER_SET_CLIENT */;
-/*!40101 SET @OLD_CHARACTER_SET_RESULTS=@@CHARACTER_SET_RESULTS */;
-/*!40101 SET @OLD_COLLATION_CONNECTION=@@COLLATION_CONNECTION */;
-/*!40101 SET NAMES utf8mb4 */;
-
 --
 -- Database: `search_engine`
 --
@@ -27,58 +9,91 @@ DELIMITER $$
 --
 -- Procedures
 --
-CREATE DEFINER=`root`@`localhost` PROCEDURE `ADD_URL` (IN `_IS_HTTPS` TINYINT, IN `_DOMAIN_NAME` VARCHAR(100), IN `_PATH` VARCHAR(250))  BEGIN
+CREATE DEFINER=`root`@`localhost` PROCEDURE `ADD_PAGE_CACHE` (IN `_PATH_ID` BIGINT UNSIGNED, IN `_PAGE_DATA` LONGBLOB)  BEGIN
 	START TRANSACTION;
-		SET @R_IS_HTTPS := NULL;
-		SET @DOMAIN_ID := NULL;
-        SET @PATH_ID := NULL;
-    
-		SELECT is_https, domain_id
-        INTO @R_IS_HTTPS, @DOMAIN_ID
-        FROM domains
-        WHERE domain_name = _DOMAIN_NAME
-        LIMIT 1;
+		DELETE FROM page_cache
+        WHERE path_id = _PATH_ID;
         
-        IF(@DOMAIN_ID IS NULL OR @DOMAIN_ID <= 0)
-			THEN BEGIN
-				INSERT INTO domains(
-					is_https,
-					domain_name
-				) VALUES(
-					(SELECT _IS_HTTPS),
-					(SELECT _DOMAIN_NAME)
-				);
-				SET @DOMAIN_ID := LAST_INSERT_ID();
-            END;
-        ELSE
-			BEGIN
-				IF(_IS_HTTPS != @R_IS_HTTPS AND _IS_HTTPS = 1)
-					THEN BEGIN
-						UPDATE domains
-                        SET is_https = 1
-                        WHERE domain_id = @DOMAIN_ID;
-                    END;
-				END IF;
-            END;
-		END IF;
-        
-        SET @PATH_ID := (
-			SELECT path_id
-            FROM paths
-            WHERE domain_id = @DOMAIN_ID
-            AND path = _PATH
-            LIMIT 1
+        INSERT INTO page_cache(
+			path_id,
+            page_data
+        ) VALUES (
+			_PATH_ID,
+            COMPRESS(_PAGE_DATA)
         );
-        
-        IF(@PATH_ID IS NULL OR @PATH_ID <= 0)
+    COMMIT;
+END$$
+
+CREATE DEFINER=`root`@`localhost` PROCEDURE `ADD_URL` (IN `_IS_HTTPS` TINYINT, IN `_DOMAIN_NAME` VARCHAR(100), IN `_PATH` VARCHAR(250))  BEGIN
+	SET @R_IS_HTTPS := NULL;
+	SET @DOMAIN_ID := NULL;
+	SET @PATH_ID := NULL;
+
+	SELECT is_https, domain_id
+	INTO @R_IS_HTTPS, @DOMAIN_ID
+	FROM domains
+	WHERE domain_name = _DOMAIN_NAME
+	LIMIT 1;
+	
+	IF(@DOMAIN_ID IS NULL OR @DOMAIN_ID <= 0)
+		THEN BEGIN
+			INSERT INTO domains(
+				is_https,
+				domain_name
+			) VALUES(
+				(SELECT _IS_HTTPS),
+				(SELECT _DOMAIN_NAME)
+			);
+			SET @DOMAIN_ID := LAST_INSERT_ID();
+		END;
+	ELSE
+		BEGIN
+			IF(_IS_HTTPS != @R_IS_HTTPS AND _IS_HTTPS = 1)
+				THEN BEGIN
+					UPDATE domains
+					SET is_https = 1
+					WHERE domain_id = @DOMAIN_ID;
+				END;
+			END IF;
+		END;
+	END IF;
+	
+	SET @PATH_ID := (
+		SELECT path_id
+		FROM paths
+		WHERE domain_id = @DOMAIN_ID
+		AND path = _PATH
+		LIMIT 1
+	);
+	
+	IF(@PATH_ID IS NULL OR @PATH_ID <= 0)
+		THEN BEGIN
+			INSERT INTO paths(
+				domain_id,
+				path
+			) VALUES(
+				@DOMAIN_ID,
+				_PATH
+			);
+		END;
+	END IF;
+END$$
+
+CREATE DEFINER=`root`@`localhost` PROCEDURE `GET_CACHED_PAGE` (OUT `_PATH_ID` BIGINT UNSIGNED, OUT `_DATA` LONGBLOB)  BEGIN
+	START TRANSACTION;
+		SELECT path_id,
+			   UNCOMPRESS(page_data)
+		INTO   _PATH_ID,
+			   _DATA
+		FROM page_cache
+        LIMIT 1
+        FOR UPDATE;
+        IF(_PATH_ID IS NOT NULL)
 			THEN BEGIN
-				INSERT INTO paths(
-					domain_id,
-                    path
-				) VALUES(
-					@DOMAIN_ID,
-                    _PATH
-                );
+				DELETE FROM page_cache
+                WHERE path_id = _PATH_ID;
+                DELETE FROM keyword_ranking
+                WHERE path_id = _PATH_ID;
             END;
 		END IF;
     COMMIT;
@@ -99,7 +114,8 @@ CREATE DEFINER=`root`@`localhost` PROCEDURE `GET_URL_TO_CRAWL` (OUT `_IS_HTTPS` 
     FROM paths
     JOIN domains ON paths.domain_id = domains.domain_id
     WHERE paths.last_update_time < NOW() - INTERVAL 1 WEEK OR paths.last_update_time IS NULL
-    LIMIT 1;
+    LIMIT 1
+    LOCK IN SHARE MODE;
         
     IF(_PATH_ID IS NOT NULL)
 		THEN BEGIN
@@ -287,6 +303,7 @@ ALTER TABLE `page_details`
 --
 ALTER TABLE `paths`
   ADD PRIMARY KEY (`path_id`),
+  ADD UNIQUE KEY `paths_unique_check` (`path`,`domain_id`),
   ADD KEY `path` (`path`),
   ADD KEY `domain_id` (`domain_id`);
 
