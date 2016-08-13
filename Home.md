@@ -1,3 +1,3 @@
 Welcome.
 
-Please visit [Database Sql Dump](https://github.com/edmiester777/OSS-Search-Engine/wiki/Database-SQL-Dump) to clone our database structure.
+Please visit [schema.xml](https://github.com/edmiester777/OS-Search-Engine/wiki/schema.xml) to clone our solr schema.
